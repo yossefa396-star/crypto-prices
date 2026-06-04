@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ar" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+  <title>أسعار العملات الرقمية</title>
+  
+  <!-- PWA Manifest -->
+  <link rel="manifest" href="manifest.json">
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    
+    body {
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(135deg, #0f172a 0%, #1e2937 100%);
+      color: #e2e8f0;
+      margin: 0;
+      padding: 15px;
+      min-height: 100vh;
+    }
+    h1 {
+      text-align: center;
+      color: #60a5fa;
+      font-size: 2.1rem;
+      margin-bottom: 6px;
+    }
+    .subtitle {
+      text-align: center;
+      color: #94a3b8;
+      margin-bottom: 30px;
+      font-size: 1.05rem;
+    }
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 18px;
+    }
+    .card {
+      background: rgba(30, 41, 55, 0.9);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(96, 165, 250, 0.25);
+      border-radius: 20px;
+      padding: 22px;
+      transition: all 0.3s ease;
+    }
+    .card:hover {
+      transform: translateY(-8px);
+      box-shadow: 0 20px 40px rgba(96, 165, 250, 0.25);
+    }
+    .coin-name {
+      font-size: 1.22rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+    .price {
+      font-size: 2.05rem;
+      font-weight: 800;
+      margin: 12px 0;
+    }
+    .last-update {
+      text-align: center;
+      margin-top: 30px;
+      color: #64748b;
+      font-size: 0.95rem;
+    }
+    .status {
+      text-align: center;
+      color: #22c55e;
+      font-size: 0.95rem;
+      margin-top: 6px;
+    }
+    .footer {
+      text-align: center;
+      margin-top: 40px;
+      color: #475569;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>أسعار العملات الرقمية</h1>
+    <p class="subtitle">تحديث فوري • Binance Live</p>
+    <div id="cards" class="cards"></div>
+    <div class="last-update" id="lastUpdate">جاري الاتصال...</div>
+    <div class="status" id="status">● متصل</div>
+    <div class="footer">
+      بواسطة <strong>NOUR</strong>
+    </div>
+  </div>
+
+  <script>
+    const symbols = {
+      "BTCUSDT": "Bitcoin (BTC)",
+      "ETHUSDT": "Ethereum (ETH)",
+      "SOLUSDT": "Solana (SOL)",
+      "LINKUSDT": "Chainlink (LINK)",
+      "KASUSDT": "Kaspa (KAS)",
+      "TAOUSDT": "Bittensor (TAO)"
+    };
+
+    let prices = {};
+
+    const streams = Object.keys(symbols).map(s => s.toLowerCase() + "@miniTicker").join("/");
+    const ws = new WebSocket(`wss://stream.binance.com:9443/stream?streams=${streams}`);
+
+    ws.onopen = () => {
+      document.getElementById("lastUpdate").textContent = "متصل بـ Binance Live";
+      document.getElementById("status").innerHTML = "● متصل";
+    };
+
+    ws.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      const ticker = data.data;
+      prices[ticker.s] = { price: parseFloat(ticker.c) };
+      renderCards();
+    };
+
+    // Fallback for Kaspa
+    async function loadFallback() {
+      try {
+        const res = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=kaspa&vs_currencies=usd');
+        const data = await res.json();
+        if (data.kaspa) {
+          prices["KASUSDT"] = { price: data.kaspa.usd };
+          renderCards();
+        }
+      } catch (e) {}
+    }
+
+    function formatPrice(price) {
+      if (price < 0.0001) return price.toFixed(8);
+      if (price < 0.01) return price.toFixed(6);
+      if (price < 1) return price.toFixed(4);
+      return price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function renderCards() {
+      const container = document.getElementById('cards');
+      container.innerHTML = '';
+
+      Object.keys(symbols).forEach(symbol => {
+        const coinName = symbols[symbol];
+        const data = prices[symbol];
+
+        if (!data || data.price === undefined) {
+          container.innerHTML += `
+            <div class="card">
+              <div class="coin-name">${coinName}</div>
+              <div class="price">جاري التحميل...</div>
+            </div>`;
+          return;
+        }
+
+        const priceFormatted = formatPrice(data.price);
+
+        container.innerHTML += `
+          <div class="card">
+            <div class="coin-name">${coinName}</div>
+            <div class="price">$${priceFormatted}</div>
+          </div>`;
+      });
+    }
+
+    // Initialize
+    loadFallback();
+    setInterval(renderCards, 1000);
+    setInterval(loadFallback, 20000);
+  </script>
+</body>
+</html>
